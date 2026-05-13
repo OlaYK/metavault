@@ -1,0 +1,9 @@
+node_modules/
+.env
+.DS_Store
+Thumbs.db
+backend/data/audit-log.json
+backend/data/jobs.json
+backend/data/cases.json
+backend/tmp/
+*.log

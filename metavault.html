@@ -1,0 +1,1199 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>MetaVault — File Metadata Intelligence</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Space+Mono:wght@400;700&family=Syne:wght@400;600;700;800&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --navy: #0d1b2a;
+    --navy-mid: #1a2e42;
+    --navy-light: #1e3a52;
+    --cyan: #00c2cc;
+    --cyan-dim: #009ea6;
+    --amber: #f5a623;
+    --red: #e05c5c;
+    --green: #4ecb71;
+    --text: #e8eef4;
+    --text-muted: #7a9ab5;
+    --border: #243a50;
+    --card: #152231;
+    --card-hover: #1a2d42;
+    --mono: 'Space Mono', monospace;
+    --sans: 'Syne', sans-serif;
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+
+  body {
+    background: var(--navy);
+    color: var(--text);
+    font-family: var(--sans);
+    min-height: 100vh;
+    overflow-x: hidden;
+  }
+
+  /* Grid noise texture overlay */
+  body::before {
+    content: '';
+    position: fixed;
+    inset: 0;
+    background-image:
+      linear-gradient(rgba(0,194,204,0.03) 1px, transparent 1px),
+      linear-gradient(90deg, rgba(0,194,204,0.03) 1px, transparent 1px);
+    background-size: 40px 40px;
+    pointer-events: none;
+    z-index: 0;
+  }
+
+  /* ── NAV ── */
+  nav {
+    position: fixed;
+    top: 0; left: 0; right: 0;
+    height: 60px;
+    background: rgba(13,27,42,0.92);
+    backdrop-filter: blur(12px);
+    border-bottom: 1px solid var(--border);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 0 32px;
+    z-index: 100;
+  }
+
+  .nav-brand {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    font-family: var(--sans);
+    font-weight: 800;
+    font-size: 1.25rem;
+    letter-spacing: -0.02em;
+    color: var(--text);
+  }
+
+  .nav-brand .icon {
+    width: 28px; height: 28px;
+    background: var(--cyan);
+    border-radius: 6px;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 14px;
+  }
+
+  .nav-brand span.accent { color: var(--cyan); }
+
+  .nav-links {
+    display: flex;
+    gap: 8px;
+    align-items: center;
+  }
+
+  .nav-links a {
+    color: var(--text-muted);
+    text-decoration: none;
+    font-size: 0.85rem;
+    font-weight: 600;
+    padding: 6px 14px;
+    border-radius: 6px;
+    transition: all 0.2s;
+    letter-spacing: 0.02em;
+  }
+  .nav-links a:hover, .nav-links a.active {
+    color: var(--text);
+    background: var(--navy-light);
+  }
+
+  .nav-badge {
+    background: var(--cyan);
+    color: var(--navy);
+    font-size: 0.72rem;
+    font-weight: 700;
+    padding: 4px 10px;
+    border-radius: 20px;
+    letter-spacing: 0.05em;
+    font-family: var(--mono);
+  }
+
+  /* ── LAYOUT ── */
+  .app {
+    margin-top: 60px;
+    display: grid;
+    grid-template-columns: 260px 1fr;
+    min-height: calc(100vh - 60px);
+    position: relative;
+    z-index: 1;
+  }
+
+  /* ── SIDEBAR ── */
+  aside {
+    background: rgba(21,34,49,0.8);
+    border-right: 1px solid var(--border);
+    padding: 24px 0;
+    position: sticky;
+    top: 60px;
+    height: calc(100vh - 60px);
+    overflow-y: auto;
+  }
+
+  .sidebar-section {
+    padding: 0 16px 20px;
+  }
+
+  .sidebar-label {
+    font-family: var(--mono);
+    font-size: 0.65rem;
+    letter-spacing: 0.12em;
+    color: var(--text-muted);
+    text-transform: uppercase;
+    padding: 0 8px 8px;
+    display: block;
+  }
+
+  .sidebar-item {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 9px 12px;
+    border-radius: 8px;
+    cursor: pointer;
+    transition: all 0.15s;
+    font-size: 0.88rem;
+    font-weight: 600;
+    color: var(--text-muted);
+    margin-bottom: 2px;
+  }
+  .sidebar-item:hover { background: var(--navy-light); color: var(--text); }
+  .sidebar-item.active { background: rgba(0,194,204,0.12); color: var(--cyan); }
+  .sidebar-item .dot {
+    width: 7px; height: 7px;
+    border-radius: 50%;
+    background: currentColor;
+    flex-shrink: 0;
+  }
+
+  .sidebar-divider {
+    border: none;
+    border-top: 1px solid var(--border);
+    margin: 8px 16px 16px;
+  }
+
+  /* Recent files */
+  .recent-file {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 8px 12px;
+    border-radius: 8px;
+    cursor: pointer;
+    transition: all 0.15s;
+    margin-bottom: 2px;
+  }
+  .recent-file:hover { background: var(--navy-light); }
+  .file-icon {
+    width: 30px; height: 36px;
+    border-radius: 4px;
+    display: flex; align-items: center; justify-content: center;
+    font-family: var(--mono);
+    font-size: 0.55rem;
+    font-weight: 700;
+    flex-shrink: 0;
+  }
+  .file-icon.img { background: rgba(78,203,113,0.15); color: var(--green); }
+  .file-icon.doc { background: rgba(0,194,204,0.12); color: var(--cyan); }
+  .file-icon.exe { background: rgba(224,92,92,0.15); color: var(--red); }
+  .file-icon.pdf { background: rgba(245,166,35,0.15); color: var(--amber); }
+  .recent-file-info { flex: 1; min-width: 0; }
+  .recent-file-name {
+    font-size: 0.8rem;
+    font-weight: 600;
+    color: var(--text);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .recent-file-meta {
+    font-family: var(--mono);
+    font-size: 0.65rem;
+    color: var(--text-muted);
+    margin-top: 2px;
+  }
+
+  /* risk badges */
+  .risk {
+    font-family: var(--mono);
+    font-size: 0.6rem;
+    font-weight: 700;
+    padding: 2px 6px;
+    border-radius: 4px;
+    flex-shrink: 0;
+  }
+  .risk.high { background: rgba(224,92,92,0.18); color: var(--red); }
+  .risk.med { background: rgba(245,166,35,0.18); color: var(--amber); }
+  .risk.low { background: rgba(78,203,113,0.15); color: var(--green); }
+
+  /* ── MAIN CONTENT ── */
+  main {
+    padding: 32px;
+    display: flex;
+    flex-direction: column;
+    gap: 28px;
+  }
+
+  /* ── UPLOAD ZONE ── */
+  .upload-zone {
+    border: 2px dashed var(--border);
+    border-radius: 16px;
+    padding: 48px 32px;
+    text-align: center;
+    cursor: pointer;
+    transition: all 0.25s;
+    background: rgba(21,34,49,0.4);
+    position: relative;
+    overflow: hidden;
+  }
+  .upload-zone:hover {
+    border-color: var(--cyan);
+    background: rgba(0,194,204,0.04);
+  }
+  .upload-zone::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background: radial-gradient(circle at 50% 50%, rgba(0,194,204,0.06) 0%, transparent 70%);
+    pointer-events: none;
+  }
+
+  .upload-icon {
+    width: 60px; height: 60px;
+    margin: 0 auto 16px;
+    background: rgba(0,194,204,0.1);
+    border: 1px solid rgba(0,194,204,0.25);
+    border-radius: 16px;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 26px;
+  }
+
+  .upload-zone h2 {
+    font-size: 1.2rem;
+    font-weight: 700;
+    margin-bottom: 8px;
+    color: var(--text);
+  }
+
+  .upload-zone p {
+    font-size: 0.85rem;
+    color: var(--text-muted);
+    max-width: 400px;
+    margin: 0 auto 20px;
+    line-height: 1.6;
+  }
+
+  .upload-btn {
+    background: var(--cyan);
+    color: var(--navy);
+    border: none;
+    padding: 10px 24px;
+    border-radius: 8px;
+    font-family: var(--sans);
+    font-weight: 700;
+    font-size: 0.9rem;
+    cursor: pointer;
+    transition: all 0.2s;
+    letter-spacing: 0.02em;
+  }
+  .upload-btn:hover { background: #00d8e4; transform: translateY(-1px); }
+
+  .file-types {
+    display: flex;
+    justify-content: center;
+    gap: 8px;
+    margin-top: 16px;
+    flex-wrap: wrap;
+  }
+  .ft-tag {
+    font-family: var(--mono);
+    font-size: 0.65rem;
+    color: var(--text-muted);
+    background: var(--navy-mid);
+    padding: 3px 8px;
+    border-radius: 4px;
+    border: 1px solid var(--border);
+  }
+
+  /* ── RESULTS PANEL ── */
+  .results-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+  }
+
+  .results-title {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+  }
+
+  .results-title h2 {
+    font-size: 1.1rem;
+    font-weight: 700;
+  }
+
+  .file-badge {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 6px 14px;
+  }
+  .file-badge .name {
+    font-family: var(--mono);
+    font-size: 0.8rem;
+    color: var(--text);
+  }
+  .file-badge .size {
+    font-family: var(--mono);
+    font-size: 0.72rem;
+    color: var(--text-muted);
+  }
+
+  .action-btns {
+    display: flex;
+    gap: 8px;
+  }
+
+  .btn {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    padding: 8px 16px;
+    border-radius: 8px;
+    font-family: var(--sans);
+    font-weight: 600;
+    font-size: 0.82rem;
+    cursor: pointer;
+    transition: all 0.2s;
+    border: none;
+    letter-spacing: 0.02em;
+  }
+  .btn-ghost {
+    background: transparent;
+    border: 1px solid var(--border);
+    color: var(--text-muted);
+  }
+  .btn-ghost:hover { border-color: var(--cyan); color: var(--cyan); }
+  .btn-primary {
+    background: var(--cyan);
+    color: var(--navy);
+  }
+  .btn-primary:hover { background: #00d8e4; }
+
+  /* ── STATS ROW ── */
+  .stats-row {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 12px;
+  }
+
+  .stat-card {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 16px 20px;
+    transition: all 0.2s;
+  }
+  .stat-card:hover { border-color: rgba(0,194,204,0.3); }
+  .stat-label {
+    font-family: var(--mono);
+    font-size: 0.65rem;
+    color: var(--text-muted);
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    margin-bottom: 6px;
+  }
+  .stat-value {
+    font-size: 1.5rem;
+    font-weight: 800;
+    color: var(--text);
+    line-height: 1;
+    margin-bottom: 4px;
+  }
+  .stat-value.cyan { color: var(--cyan); }
+  .stat-value.red { color: var(--red); }
+  .stat-value.amber { color: var(--amber); }
+  .stat-sub {
+    font-family: var(--mono);
+    font-size: 0.68rem;
+    color: var(--text-muted);
+  }
+
+  /* ── TABS ── */
+  .tabs {
+    display: flex;
+    gap: 0;
+    border-bottom: 1px solid var(--border);
+  }
+  .tab {
+    padding: 10px 20px;
+    font-weight: 600;
+    font-size: 0.85rem;
+    cursor: pointer;
+    color: var(--text-muted);
+    border-bottom: 2px solid transparent;
+    margin-bottom: -1px;
+    transition: all 0.2s;
+  }
+  .tab:hover { color: var(--text); }
+  .tab.active { color: var(--cyan); border-bottom-color: var(--cyan); }
+
+  /* ── METADATA TABLE ── */
+  .meta-table {
+    width: 100%;
+    border-collapse: collapse;
+  }
+
+  .meta-table th {
+    text-align: left;
+    font-family: var(--mono);
+    font-size: 0.65rem;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    color: var(--text-muted);
+    padding: 10px 16px;
+    background: rgba(13,27,42,0.6);
+    border-bottom: 1px solid var(--border);
+  }
+
+  .meta-table td {
+    padding: 10px 16px;
+    border-bottom: 1px solid rgba(36,58,80,0.5);
+    font-size: 0.85rem;
+    vertical-align: middle;
+  }
+
+  .meta-table tr:hover td { background: rgba(0,194,204,0.03); }
+
+  .meta-key {
+    font-family: var(--mono);
+    font-size: 0.78rem;
+    color: var(--text-muted);
+    width: 200px;
+  }
+
+  .meta-val {
+    color: var(--text);
+    font-family: var(--mono);
+    font-size: 0.82rem;
+  }
+
+  .meta-val.highlight { color: var(--cyan); }
+  .meta-val.warn { color: var(--amber); }
+  .meta-val.danger { color: var(--red); }
+
+  .flag-icon {
+    font-size: 0.72rem;
+    margin-left: 8px;
+    vertical-align: middle;
+  }
+
+  /* ── ANOMALY PANEL ── */
+  .anomaly-list {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+  }
+  .anomaly-item {
+    display: flex;
+    align-items: flex-start;
+    gap: 14px;
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 14px 18px;
+    transition: border-color 0.2s;
+  }
+  .anomaly-item.high { border-left: 3px solid var(--red); }
+  .anomaly-item.med { border-left: 3px solid var(--amber); }
+  .anomaly-item.low { border-left: 3px solid var(--green); }
+  .anomaly-icon {
+    font-size: 18px;
+    flex-shrink: 0;
+    margin-top: 1px;
+  }
+  .anomaly-content { flex: 1; }
+  .anomaly-title {
+    font-weight: 700;
+    font-size: 0.9rem;
+    margin-bottom: 4px;
+  }
+  .anomaly-desc {
+    font-size: 0.8rem;
+    color: var(--text-muted);
+    line-height: 1.5;
+  }
+  .anomaly-meta {
+    font-family: var(--mono);
+    font-size: 0.68rem;
+    color: var(--text-muted);
+    margin-top: 6px;
+  }
+
+  /* ── TIMELINE ── */
+  .timeline {
+    position: relative;
+    padding-left: 28px;
+  }
+  .timeline::before {
+    content: '';
+    position: absolute;
+    left: 7px;
+    top: 8px;
+    bottom: 8px;
+    width: 2px;
+    background: var(--border);
+  }
+  .tl-item {
+    position: relative;
+    margin-bottom: 20px;
+  }
+  .tl-dot {
+    position: absolute;
+    left: -24px;
+    top: 4px;
+    width: 12px; height: 12px;
+    border-radius: 50%;
+    border: 2px solid var(--border);
+    background: var(--navy);
+  }
+  .tl-dot.cyan { border-color: var(--cyan); background: var(--cyan); }
+  .tl-dot.amber { border-color: var(--amber); background: var(--amber); }
+  .tl-dot.red { border-color: var(--red); background: var(--red); }
+  .tl-time {
+    font-family: var(--mono);
+    font-size: 0.68rem;
+    color: var(--text-muted);
+    margin-bottom: 4px;
+  }
+  .tl-title {
+    font-weight: 600;
+    font-size: 0.88rem;
+    margin-bottom: 3px;
+  }
+  .tl-desc {
+    font-size: 0.8rem;
+    color: var(--text-muted);
+    line-height: 1.5;
+  }
+
+  /* ── HASH PANEL ── */
+  .hash-grid {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+  }
+  .hash-row {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 12px 16px;
+  }
+  .hash-algo {
+    font-family: var(--mono);
+    font-size: 0.7rem;
+    color: var(--cyan);
+    width: 60px;
+    flex-shrink: 0;
+    font-weight: 700;
+  }
+  .hash-val {
+    font-family: var(--mono);
+    font-size: 0.72rem;
+    color: var(--text);
+    flex: 1;
+    word-break: break-all;
+    line-height: 1.4;
+  }
+  .copy-btn {
+    background: var(--navy-mid);
+    border: 1px solid var(--border);
+    color: var(--text-muted);
+    padding: 4px 10px;
+    border-radius: 5px;
+    font-family: var(--mono);
+    font-size: 0.65rem;
+    cursor: pointer;
+    transition: all 0.15s;
+    flex-shrink: 0;
+  }
+  .copy-btn:hover { border-color: var(--cyan); color: var(--cyan); }
+
+  /* ── CARD CONTAINER ── */
+  .card {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 14px;
+    overflow: hidden;
+  }
+  .card-header {
+    padding: 16px 20px;
+    border-bottom: 1px solid var(--border);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+  }
+  .card-title {
+    font-weight: 700;
+    font-size: 0.9rem;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+  .card-body {
+    padding: 20px;
+  }
+
+  /* ── RISK GAUGE ── */
+  .risk-gauge {
+    display: flex;
+    align-items: center;
+    gap: 16px;
+  }
+  .gauge-circle {
+    width: 72px; height: 72px;
+    flex-shrink: 0;
+    position: relative;
+  }
+  .gauge-circle svg { transform: rotate(-90deg); }
+  .gauge-text {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+  }
+  .gauge-num {
+    font-weight: 800;
+    font-size: 1.15rem;
+    color: var(--amber);
+    line-height: 1;
+  }
+  .gauge-label {
+    font-family: var(--mono);
+    font-size: 0.55rem;
+    color: var(--text-muted);
+    letter-spacing: 0.05em;
+  }
+  .risk-info { flex: 1; }
+  .risk-title {
+    font-weight: 700;
+    font-size: 0.95rem;
+    color: var(--amber);
+    margin-bottom: 4px;
+  }
+  .risk-desc {
+    font-size: 0.8rem;
+    color: var(--text-muted);
+    line-height: 1.5;
+  }
+
+  /* ── SECTION LABELS ── */
+  .section-label {
+    font-family: var(--mono);
+    font-size: 0.68rem;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    color: var(--text-muted);
+    margin-bottom: 12px;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+  .section-label::after {
+    content: '';
+    flex: 1;
+    height: 1px;
+    background: var(--border);
+  }
+
+  /* tab content */
+  .tab-content { display: none; }
+  .tab-content.active { display: block; }
+
+  /* ── RESPONSIVE ── */
+  @media (max-width: 900px) {
+    .app { grid-template-columns: 1fr; }
+    aside { display: none; }
+    .stats-row { grid-template-columns: repeat(2, 1fr); }
+  }
+
+  /* ── ANIMATIONS ── */
+  @keyframes fadeSlideIn {
+    from { opacity: 0; transform: translateY(10px); }
+    to { opacity: 1; transform: translateY(0); }
+  }
+  .card, .stat-card, .anomaly-item, .hash-row {
+    animation: fadeSlideIn 0.35s ease forwards;
+  }
+  .card:nth-child(2) { animation-delay: 0.05s; }
+  .card:nth-child(3) { animation-delay: 0.1s; }
+
+  /* Scan line animation on results */
+  @keyframes scan {
+    0% { transform: translateY(-100%); opacity: 0.6; }
+    100% { transform: translateY(100vh); opacity: 0; }
+  }
+
+  /* Status pill */
+  .status-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 3px 10px;
+    border-radius: 20px;
+    font-family: var(--mono);
+    font-size: 0.68rem;
+    font-weight: 700;
+  }
+  .status-pill.ok { background: rgba(78,203,113,0.12); color: var(--green); }
+  .status-pill.warn { background: rgba(245,166,35,0.12); color: var(--amber); }
+  .status-pill.danger { background: rgba(224,92,92,0.12); color: var(--red); }
+  .status-pill::before {
+    content: '';
+    width: 6px; height: 6px;
+    border-radius: 50%;
+    background: currentColor;
+    animation: pulse 1.5s infinite;
+  }
+  @keyframes pulse {
+    0%, 100% { opacity: 1; }
+    50% { opacity: 0.4; }
+  }
+</style>
+</head>
+<body>
+
+<!-- NAV -->
+<nav>
+  <div class="nav-brand">
+    <div class="icon">🔍</div>
+    Meta<span class="accent">Vault</span>
+  </div>
+  <div class="nav-links">
+    <a href="#" class="active">Analyze</a>
+    <a href="#">Cases</a>
+    <a href="#">Audit Log</a>
+    <a href="#">API</a>
+    <span class="nav-badge">BETA</span>
+  </div>
+</nav>
+
+<div class="app">
+  <!-- SIDEBAR -->
+  <aside>
+    <div class="sidebar-section">
+      <span class="sidebar-label">Tools</span>
+      <div class="sidebar-item active"><span class="dot"></span>File Analyzer</div>
+      <div class="sidebar-item"><span class="dot"></span>Batch Scanner</div>
+      <div class="sidebar-item"><span class="dot"></span>Diff Viewer</div>
+      <div class="sidebar-item"><span class="dot"></span>Risk Reports</div>
+    </div>
+
+    <hr class="sidebar-divider">
+
+    <div class="sidebar-section">
+      <span class="sidebar-label">Recent Analyses</span>
+
+      <div class="recent-file">
+        <div class="file-icon img">JPG</div>
+        <div class="recent-file-info">
+          <div class="recent-file-name">crime_scene_001.jpg</div>
+          <div class="recent-file-meta">2m ago · 4.2 MB</div>
+        </div>
+        <span class="risk high">HIGH</span>
+      </div>
+
+      <div class="recent-file">
+        <div class="file-icon doc">DOCX</div>
+        <div class="recent-file-info">
+          <div class="recent-file-name">contract_final_v3.docx</div>
+          <div class="recent-file-meta">1h ago · 287 KB</div>
+        </div>
+        <span class="risk med">MED</span>
+      </div>
+
+      <div class="recent-file">
+        <div class="file-icon exe">EXE</div>
+        <div class="recent-file-info">
+          <div class="recent-file-name">installer_patch.exe</div>
+          <div class="recent-file-meta">3h ago · 12.1 MB</div>
+        </div>
+        <span class="risk high">HIGH</span>
+      </div>
+
+      <div class="recent-file">
+        <div class="file-icon pdf">PDF</div>
+        <div class="recent-file-info">
+          <div class="recent-file-name">annual_report_2024.pdf</div>
+          <div class="recent-file-meta">Yesterday · 1.8 MB</div>
+        </div>
+        <span class="risk low">LOW</span>
+      </div>
+    </div>
+
+    <hr class="sidebar-divider">
+
+    <div class="sidebar-section">
+      <span class="sidebar-label">Session</span>
+      <div class="sidebar-item"><span class="dot"></span>Audit Log</div>
+      <div class="sidebar-item"><span class="dot"></span>Settings</div>
+    </div>
+  </aside>
+
+  <!-- MAIN -->
+  <main>
+
+    <!-- UPLOAD ZONE -->
+    <div class="upload-zone" id="dropZone">
+      <div class="upload-icon">📂</div>
+      <h2>Drop Any File to Inspect Its Metadata</h2>
+      <p>MetaVault extracts deep metadata from images, documents, executables, audio, video, archives, and more — surfacing hidden information instantly.</p>
+      <button class="upload-btn" onclick="showResults()">Upload File</button>
+      <div class="file-types">
+        <span class="ft-tag">JPG/PNG/RAW</span>
+        <span class="ft-tag">PDF/DOCX/XLSX</span>
+        <span class="ft-tag">MP3/MP4/MOV</span>
+        <span class="ft-tag">EXE/ELF/APK</span>
+        <span class="ft-tag">ZIP/RAR/7Z</span>
+        <span class="ft-tag">EML/MSG</span>
+        <span class="ft-tag">All formats</span>
+      </div>
+    </div>
+
+    <!-- RESULTS (shown after "upload") -->
+    <div id="results" style="display:none; display:none; flex-direction:column; gap:20px;">
+
+      <!-- Results Header -->
+      <div class="results-header">
+        <div class="results-title">
+          <h2>Analysis Results</h2>
+          <div class="file-badge">
+            <span>🖼️</span>
+            <span class="name">crime_scene_001.jpg</span>
+            <span class="size">4.2 MB</span>
+          </div>
+          <span class="status-pill warn">MEDIUM RISK</span>
+        </div>
+        <div class="action-btns">
+          <button class="btn btn-ghost">⬇ Export JSON</button>
+          <button class="btn btn-ghost">📄 PDF Report</button>
+          <button class="btn btn-primary">💾 Save to Case</button>
+        </div>
+      </div>
+
+      <!-- Stats Row -->
+      <div class="stats-row">
+        <div class="stat-card">
+          <div class="stat-label">Risk Score</div>
+          <div class="stat-value amber">62</div>
+          <div class="stat-sub">/ 100 — Medium</div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-label">Fields Extracted</div>
+          <div class="stat-value cyan">147</div>
+          <div class="stat-sub">across 6 standards</div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-label">Anomalies Found</div>
+          <div class="stat-value red">4</div>
+          <div class="stat-sub">2 high · 2 medium</div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-label">File Age</div>
+          <div class="stat-value">3.2y</div>
+          <div class="stat-sub">Created Jan 14, 2022</div>
+        </div>
+      </div>
+
+      <!-- TABS -->
+      <div class="card">
+        <div class="card-header">
+          <div class="tabs">
+            <div class="tab active" onclick="switchTab('metadata', this)">Metadata Fields</div>
+            <div class="tab" onclick="switchTab('anomalies', this)">Anomalies</div>
+            <div class="tab" onclick="switchTab('timeline', this)">Timeline</div>
+            <div class="tab" onclick="switchTab('hashes', this)">Hashes</div>
+          </div>
+        </div>
+
+        <!-- METADATA TAB -->
+        <div class="card-body tab-content active" id="tab-metadata">
+          <div class="section-label">EXIF / Camera</div>
+          <table class="meta-table" style="margin-bottom:20px;">
+            <thead>
+              <tr>
+                <th>Field</th>
+                <th>Value</th>
+                <th>Standard</th>
+                <th>Flag</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td class="meta-key">Make</td>
+                <td class="meta-val">Apple</td>
+                <td class="meta-val" style="color:var(--text-muted); font-size:0.72rem;">EXIF</td>
+                <td></td>
+              </tr>
+              <tr>
+                <td class="meta-key">Model</td>
+                <td class="meta-val">iPhone 13 Pro</td>
+                <td class="meta-val" style="color:var(--text-muted); font-size:0.72rem;">EXIF</td>
+                <td></td>
+              </tr>
+              <tr>
+                <td class="meta-key">GPS Latitude</td>
+                <td class="meta-val highlight">37.7749° N</td>
+                <td class="meta-val" style="color:var(--text-muted); font-size:0.72rem;">EXIF</td>
+                <td><span class="risk med">PII</span></td>
+              </tr>
+              <tr>
+                <td class="meta-key">GPS Longitude</td>
+                <td class="meta-val highlight">122.4194° W</td>
+                <td class="meta-val" style="color:var(--text-muted); font-size:0.72rem;">EXIF</td>
+                <td><span class="risk med">PII</span></td>
+              </tr>
+              <tr>
+                <td class="meta-key">DateTimeOriginal</td>
+                <td class="meta-val">2022:01:14 09:23:41</td>
+                <td class="meta-val" style="color:var(--text-muted); font-size:0.72rem;">EXIF</td>
+                <td></td>
+              </tr>
+              <tr>
+                <td class="meta-key">DateTimeDigitized</td>
+                <td class="meta-val warn">2026:04:22 14:11:03 <span class="flag-icon" title="Digitized timestamp is 4+ years after original capture">⚠️</span></td>
+                <td class="meta-val" style="color:var(--text-muted); font-size:0.72rem;">EXIF</td>
+                <td><span class="risk high">ANOMALY</span></td>
+              </tr>
+              <tr>
+                <td class="meta-key">Software</td>
+                <td class="meta-val">Photoshop 23.4.1</td>
+                <td class="meta-val" style="color:var(--text-muted); font-size:0.72rem;">EXIF</td>
+                <td><span class="risk med">EDITED</span></td>
+              </tr>
+              <tr>
+                <td class="meta-key">Orientation</td>
+                <td class="meta-val">Normal (1)</td>
+                <td class="meta-val" style="color:var(--text-muted); font-size:0.72rem;">EXIF</td>
+                <td></td>
+              </tr>
+              <tr>
+                <td class="meta-key">Flash</td>
+                <td class="meta-val">Off, Did not fire</td>
+                <td class="meta-val" style="color:var(--text-muted); font-size:0.72rem;">EXIF</td>
+                <td></td>
+              </tr>
+              <tr>
+                <td class="meta-key">FocalLength</td>
+                <td class="meta-val">26.0 mm</td>
+                <td class="meta-val" style="color:var(--text-muted); font-size:0.72rem;">EXIF</td>
+                <td></td>
+              </tr>
+            </tbody>
+          </table>
+
+          <div class="section-label">XMP / Adobe</div>
+          <table class="meta-table">
+            <tbody>
+              <tr>
+                <td class="meta-key">xmp:CreatorTool</td>
+                <td class="meta-val">Adobe Photoshop 23.4.1 (Macintosh)</td>
+                <td class="meta-val" style="color:var(--text-muted); font-size:0.72rem;">XMP</td>
+                <td></td>
+              </tr>
+              <tr>
+                <td class="meta-key">xmp:CreateDate</td>
+                <td class="meta-val danger">2026-04-22T14:11:03-07:00 <span class="flag-icon">🚩</span></td>
+                <td class="meta-val" style="color:var(--text-muted); font-size:0.72rem;">XMP</td>
+                <td><span class="risk high">ANOMALY</span></td>
+              </tr>
+              <tr>
+                <td class="meta-key">xmp:ModifyDate</td>
+                <td class="meta-val">2026-04-22T14:15:22-07:00</td>
+                <td class="meta-val" style="color:var(--text-muted); font-size:0.72rem;">XMP</td>
+                <td></td>
+              </tr>
+              <tr>
+                <td class="meta-key">dc:description</td>
+                <td class="meta-val" style="color:var(--text-muted); font-size:0.8rem; font-style:italic;">(empty)</td>
+                <td class="meta-val" style="color:var(--text-muted); font-size:0.72rem;">XMP</td>
+                <td></td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+
+        <!-- ANOMALIES TAB -->
+        <div class="card-body tab-content" id="tab-anomalies">
+          <div class="anomaly-list">
+            <div class="anomaly-item high">
+              <div class="anomaly-icon">🚩</div>
+              <div class="anomaly-content">
+                <div class="anomaly-title">Timestamp Discrepancy — Possible Tampering</div>
+                <div class="anomaly-desc">The EXIF DateTimeOriginal (2022-01-14) is 4 years and 3 months prior to the XMP CreateDate (2026-04-22). This strongly suggests the file was re-processed or re-saved in Photoshop recently, despite claiming a 2022 capture date. This pattern is a common indicator of evidence tampering.</div>
+                <div class="anomaly-meta">Fields: EXIF:DateTimeOriginal vs XMP:CreateDate · Severity: HIGH · Confidence: 92%</div>
+              </div>
+              <span class="risk high">HIGH</span>
+            </div>
+
+            <div class="anomaly-item high">
+              <div class="anomaly-icon">⚠️</div>
+              <div class="anomaly-content">
+                <div class="anomaly-title">Post-Processing Software Detected</div>
+                <div class="anomaly-desc">Adobe Photoshop 23.4.1 is listed as the Creator Tool and Software — indicating this image has been processed through image editing software after original capture. The original camera software (Apple iOS) has been overwritten in the metadata.</div>
+                <div class="anomaly-meta">Fields: EXIF:Software, XMP:CreatorTool · Severity: HIGH · Confidence: 98%</div>
+              </div>
+              <span class="risk high">HIGH</span>
+            </div>
+
+            <div class="anomaly-item med">
+              <div class="anomaly-icon">📍</div>
+              <div class="anomaly-content">
+                <div class="anomaly-title">Precise GPS Location Embedded</div>
+                <div class="anomaly-desc">The file contains precise GPS coordinates (37.7749° N, 122.4194° W — San Francisco, CA). This is personally identifiable information and may reveal the location of sensitive events or persons. Consider whether this data should be disclosed.</div>
+                <div class="anomaly-meta">Fields: EXIF:GPSLatitude, EXIF:GPSLongitude · Severity: MEDIUM · Type: PII</div>
+              </div>
+              <span class="risk med">MED</span>
+            </div>
+
+            <div class="anomaly-item med">
+              <div class="anomaly-icon">🔍</div>
+              <div class="anomaly-content">
+                <div class="anomaly-title">Timezone Offset Inconsistency</div>
+                <div class="anomaly-desc">The XMP CreateDate timezone offset is -07:00 (US Pacific Summer), while the EXIF timestamp has no timezone information. If the original capture was in a different timezone, this offset may have been applied during re-processing rather than reflecting the original capture time.</div>
+                <div class="anomaly-meta">Fields: XMP:CreateDate (offset), EXIF:DateTimeOriginal (no offset) · Severity: MEDIUM</div>
+              </div>
+              <span class="risk med">MED</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- TIMELINE TAB -->
+        <div class="card-body tab-content" id="tab-timeline">
+          <div class="timeline">
+            <div class="tl-item">
+              <div class="tl-dot cyan"></div>
+              <div class="tl-time">2022-01-14 09:23:41 UTC</div>
+              <div class="tl-title">Original Capture</div>
+              <div class="tl-desc">File captured with Apple iPhone 13 Pro. Original EXIF timestamp preserved. Flash off, focal length 26mm.</div>
+            </div>
+            <div class="tl-item">
+              <div class="tl-dot"></div>
+              <div class="tl-time">2022-01-14 09:23:41 UTC</div>
+              <div class="tl-title">Original Creation (Filesystem)</div>
+              <div class="tl-desc">File system creation timestamp matches capture time. No anomalies at this stage.</div>
+            </div>
+            <div class="tl-item">
+              <div class="tl-dot amber"></div>
+              <div class="tl-time">2026-04-22 14:11:03 -07:00</div>
+              <div class="tl-title">Post-Processing in Photoshop ⚠️</div>
+              <div class="tl-desc">File opened and re-saved with Adobe Photoshop 23.4.1. XMP metadata created with this new timestamp, overwriting original Apple iOS software signature. GPS data and EXIF DateTimeOriginal retained but XMP timestamps updated.</div>
+            </div>
+            <div class="tl-item">
+              <div class="tl-dot amber"></div>
+              <div class="tl-time">2026-04-22 14:15:22 -07:00</div>
+              <div class="tl-title">Final Modification</div>
+              <div class="tl-desc">XMP ModifyDate recorded. 4 minutes elapsed between open and save — consistent with minor edits or export settings changes.</div>
+            </div>
+            <div class="tl-item">
+              <div class="tl-dot cyan"></div>
+              <div class="tl-time">2026-05-01 11:42:07 UTC</div>
+              <div class="tl-title">MetaVault Analysis — This Session</div>
+              <div class="tl-desc">File submitted to MetaVault for analysis. 147 metadata fields extracted. Risk score: 62/100. Analyst: jdoe@secops.io. File hash: sha256:a3f9...</div>
+            </div>
+          </div>
+        </div>
+
+        <!-- HASHES TAB -->
+        <div class="card-body tab-content" id="tab-hashes">
+          <p style="font-size:0.82rem; color:var(--text-muted); margin-bottom:16px; line-height:1.6;">File hashes are computed at upload time and cannot be altered. Use these values to verify file integrity and cross-reference with threat intelligence databases.</p>
+          <div class="hash-grid">
+            <div class="hash-row">
+              <span class="hash-algo">MD5</span>
+              <span class="hash-val">a3f9d2c8e1b4f7a6d9c2e5b8f1a4d7c0</span>
+              <button class="copy-btn" onclick="copyHash(this, 'a3f9d2c8e1b4f7a6d9c2e5b8f1a4d7c0')">Copy</button>
+            </div>
+            <div class="hash-row">
+              <span class="hash-algo">SHA-1</span>
+              <span class="hash-val">b7c4e9f2a1d6b3e8c5f9a2d7b4e1f6c3a8d5b2e9</span>
+              <button class="copy-btn" onclick="copyHash(this, 'b7c4e9f2a1d6b3e8c5f9a2d7b4e1f6c3a8d5b2e9')">Copy</button>
+            </div>
+            <div class="hash-row">
+              <span class="hash-algo">SHA-256</span>
+              <span class="hash-val">a3f9d2c8e1b4f7a6d9c2e5b8f1a4d7c0e3f6a9b2d5e8c1f4a7d0b3e6c9f2a5d8b1e4f7a0d3c6f9b2e5</span>
+              <button class="copy-btn" onclick="copyHash(this, 'a3f9d2c8...')">Copy</button>
+            </div>
+            <div class="hash-row">
+              <span class="hash-algo">SHA-512</span>
+              <span class="hash-val">e1b4f7a0d3c6f9b2e5a8d1c4f7b0e3a6d9c2f5b8e1a4d7c0f3b6e9a2d5c8f1b4e7a0d3f6c9b2e5a8d1c4f7b0e3a6d9c2f5b8e1a4d7c0f3b6e9a2d5c8f1b4</span>
+              <button class="copy-btn" onclick="copyHash(this, 'e1b4f7...')">Copy</button>
+            </div>
+          </div>
+          <div style="margin-top:20px; padding:14px 18px; background:rgba(0,194,204,0.06); border:1px solid rgba(0,194,204,0.2); border-radius:8px;">
+            <div style="font-size:0.82rem; color:var(--cyan); font-weight:700; margin-bottom:4px;">🔗 VirusTotal Lookup</div>
+            <div style="font-size:0.78rem; color:var(--text-muted);">No matches found for this SHA-256 hash in VirusTotal. File appears to be unique or not previously submitted. <span style="color:var(--cyan); cursor:pointer; text-decoration:underline;">Open in VirusTotal →</span></div>
+          </div>
+        </div>
+
+      </div>
+    </div>
+
+  </main>
+</div>
+
+<script>
+  function showResults() {
+    document.getElementById('results').style.display = 'flex';
+    document.getElementById('results').style.flexDirection = 'column';
+    document.getElementById('dropZone').style.display = 'none';
+    document.getElementById('results').scrollIntoView({ behavior: 'smooth' });
+  }
+
+  function switchTab(id, el) {
+    document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
+    document.querySelectorAll('.tab-content').forEach(t => t.classList.remove('active'));
+    el.classList.add('active');
+    document.getElementById('tab-' + id).classList.add('active');
+  }
+
+  function copyHash(btn, val) {
+    btn.textContent = 'Copied!';
+    btn.style.color = 'var(--cyan)';
+    setTimeout(() => { btn.textContent = 'Copy'; btn.style.color = ''; }, 2000);
+  }
+
+  // Drag and drop simulation
+  const dz = document.getElementById('dropZone');
+  dz.addEventListener('dragover', e => {
+    e.preventDefault();
+    dz.style.borderColor = 'var(--cyan)';
+    dz.style.background = 'rgba(0,194,204,0.06)';
+  });
+  dz.addEventListener('dragleave', () => {
+    dz.style.borderColor = '';
+    dz.style.background = '';
+  });
+  dz.addEventListener('drop', e => {
+    e.preventDefault();
+    showResults();
+  });
+</script>
+</body>
+</html>

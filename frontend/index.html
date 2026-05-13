@@ -1,0 +1,245 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>MetaVault</title>
+    <link rel="stylesheet" href="/src/styles/app.css">
+  </head>
+  <body>
+    <div class="app-shell">
+      <header class="topbar">
+        <div class="brand">
+          <span class="brand-mark">MV</span>
+          <span>MetaVault</span>
+        </div>
+        <div class="topbar-actions">
+          <label class="analyst-field">
+            <span>Analyst</span>
+            <input id="analystId" type="text" value="local-analyst" autocomplete="off">
+          </label>
+          <label class="analyst-field compact">
+            <span>Role</span>
+            <select id="roleSelect">
+              <option value="analyst">Analyst</option>
+              <option value="viewer">Viewer</option>
+              <option value="admin">Admin</option>
+            </select>
+          </label>
+          <label class="analyst-field token-field">
+            <span>Token</span>
+            <input id="apiToken" type="password" autocomplete="off" placeholder="optional">
+          </label>
+          <span id="apiStatus" class="status-pill neutral">Checking API</span>
+        </div>
+      </header>
+
+      <div class="layout">
+        <aside class="sidebar" aria-label="Primary">
+          <button class="side-item active" data-view="workbench">
+            <span class="side-icon" data-icon="fileSearch"></span>
+            Workbench
+          </button>
+          <button class="side-item" data-view="audit">
+            <span class="side-icon" data-icon="history"></span>
+            Audit Log
+          </button>
+          <button class="side-item" data-view="compare">
+            <span class="side-icon" data-icon="arrowLeftRight"></span>
+            Compare
+          </button>
+          <button class="side-item" data-view="cases">
+            <span class="side-icon" data-icon="database"></span>
+            Cases
+          </button>
+
+          <div class="side-section">
+            <div class="side-label">Recent Jobs</div>
+            <div id="recentJobs" class="recent-list empty">No analyses yet</div>
+          </div>
+        </aside>
+
+        <main class="main">
+          <section id="view-workbench" class="view active">
+            <section class="upload-panel" id="dropZone">
+              <input id="fileInput" type="file" multiple hidden>
+              <span class="upload-icon" data-icon="uploadCloud" data-icon-class="icon xl"></span>
+              <div class="upload-copy">
+                <span class="eyebrow">Metadata Intake</span>
+                <h1>Analyze a file</h1>
+                <p id="selectedFile">No file selected</p>
+              </div>
+              <div class="upload-actions">
+                <button class="btn secondary" id="browseButton" type="button">
+                  <span data-icon="folderOpen"></span>
+                  Choose File
+                </button>
+                <button class="btn primary" id="analyzeButton" type="button" disabled>
+                  <span data-icon="scan"></span>
+                  Analyze
+                </button>
+              </div>
+            </section>
+
+            <section id="uploadProgressCard" class="progress-card hidden">
+              <div class="progress-head">
+                <span>Upload progress</span>
+                <strong id="uploadProgressLabel">0%</strong>
+              </div>
+              <div class="progress-track">
+                <span id="uploadProgressBar"></span>
+              </div>
+            </section>
+
+            <section id="summaryGrid" class="summary-grid" aria-live="polite">
+              <article class="metric">
+                <div class="metric-head">
+                  <span class="metric-label">Risk</span>
+                  <span class="metric-icon" data-icon="shield"></span>
+                </div>
+                <strong id="metricRisk">--</strong>
+                <small id="metricRiskLabel">Awaiting file</small>
+              </article>
+              <article class="metric">
+                <div class="metric-head">
+                  <span class="metric-label">Type</span>
+                  <span class="metric-icon" data-icon="fileText"></span>
+                </div>
+                <strong id="metricType">--</strong>
+                <small id="metricCategory">Unknown</small>
+              </article>
+              <article class="metric">
+                <div class="metric-head">
+                  <span class="metric-label">Fields</span>
+                  <span class="metric-icon" data-icon="listFilter"></span>
+                </div>
+                <strong id="metricFields">0</strong>
+                <small>Extracted metadata</small>
+              </article>
+              <article class="metric">
+                <div class="metric-head">
+                  <span class="metric-label">Anomalies</span>
+                  <span class="metric-icon" data-icon="alertTriangle"></span>
+                </div>
+                <strong id="metricAnomalies">0</strong>
+                <small>Risk signals</small>
+              </article>
+            </section>
+
+            <section id="resultPanel" class="result-panel hidden">
+              <div class="panel-header">
+                <div>
+                  <span class="eyebrow">Current Analysis</span>
+                  <h2 id="resultTitle">No result loaded</h2>
+                </div>
+                <div class="panel-actions">
+                  <select id="exportFormat" aria-label="Export format">
+                    <option value="json">JSON</option>
+                    <option value="csv">CSV</option>
+                    <option value="pdf">PDF</option>
+                    <option value="stix">STIX 2.1</option>
+                  </select>
+                  <select id="caseSelect" aria-label="Saved case">
+                    <option value="">No saved case</option>
+                  </select>
+                  <button class="btn secondary" id="saveToCaseButton" type="button">
+                    <span data-icon="database"></span>
+                    Save to Case
+                  </button>
+                  <button class="btn secondary" id="exportButton" type="button">
+                    <span data-icon="download"></span>
+                    Export
+                  </button>
+                </div>
+              </div>
+
+              <div class="tabbar" role="tablist" aria-label="Result sections">
+                <button class="tab active" data-tab="metadata" type="button">Metadata</button>
+                <button class="tab" data-tab="anomalies" type="button">Anomalies</button>
+                <button class="tab" data-tab="hashes" type="button">Hashes</button>
+                <button class="tab" data-tab="timeline" type="button">Timeline</button>
+              </div>
+
+              <div class="toolbar-row">
+                <input id="metadataSearch" type="search" placeholder="Filter metadata fields" autocomplete="off">
+              </div>
+
+              <div id="tabContent" class="tab-content"></div>
+            </section>
+          </section>
+
+          <section id="view-audit" class="view">
+            <div class="panel-header">
+              <div>
+                <span class="eyebrow">Chain of Custody</span>
+                <h2>Audit Log</h2>
+              </div>
+              <button class="btn secondary" id="refreshAuditButton" type="button">
+                <span data-icon="refreshCw"></span>
+                Refresh
+              </button>
+              <button class="btn secondary" id="verifyAuditButton" type="button">
+                <span data-icon="shield"></span>
+                Verify
+              </button>
+            </div>
+            <div id="auditVerification" class="audit-verification hidden"></div>
+            <div id="auditList" class="audit-list empty">No audit entries yet</div>
+          </section>
+
+          <section id="view-compare" class="view">
+            <div class="panel-header">
+              <div>
+                <span class="eyebrow">Metadata Diff</span>
+                <h2>Compare Jobs</h2>
+              </div>
+              <button class="btn primary" id="compareButton" type="button">
+                <span data-icon="arrowLeftRight"></span>
+                Compare
+              </button>
+            </div>
+
+            <div class="compare-controls">
+              <label>
+                <span>Left job</span>
+                <select id="leftJobSelect"></select>
+              </label>
+              <label>
+                <span>Right job</span>
+                <select id="rightJobSelect"></select>
+              </label>
+            </div>
+
+            <div id="compareOutput" class="compare-output empty">Run two analyses to compare metadata.</div>
+          </section>
+
+          <section id="view-cases" class="view">
+            <div class="panel-header">
+              <div>
+                <span class="eyebrow">Saved Investigations</span>
+                <h2>Cases</h2>
+              </div>
+              <button class="btn secondary" id="refreshCasesButton" type="button">
+                <span data-icon="refreshCw"></span>
+                Refresh
+              </button>
+            </div>
+
+            <div class="case-create">
+              <input id="caseName" type="text" placeholder="Case name" autocomplete="off">
+              <input id="caseDescription" type="text" placeholder="Short description" autocomplete="off">
+              <button class="btn primary" id="createCaseButton" type="button">
+                <span data-icon="database"></span>
+                Create Case
+              </button>
+            </div>
+
+            <div id="caseList" class="case-list empty">No saved cases yet.</div>
+          </section>
+        </main>
+      </div>
+    </div>
+
+    <script type="module" src="/src/scripts/app.js"></script>
+  </body>
+</html>
