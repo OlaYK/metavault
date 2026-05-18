@@ -1,12 +1,12 @@
 # MetaVault MVP Handoff Documentation
 
-Last updated: 2026-05-12
+Last updated: 2026-05-18
 
 ## Purpose
 
 This document captures the current MetaVault MVP state so development can pause cleanly here and resume later without needing to rediscover the project structure, design decisions, or next steps.
 
-MetaVault is currently an MVP-level file metadata intelligence platform. It can analyze uploaded files, extract metadata, compute hashes, score risk signals, store local jobs/cases/audit records, compare analyses, and export reports.
+MetaVault is currently an MVP-plus file metadata intelligence platform. It can analyze uploaded files, extract metadata, compute hashes, score risk signals, store local jobs/cases/audit records, compare analyses, show local dashboard metrics, and export reports for analyst and SIEM workflows.
 
 ## Current MVP Status
 
@@ -22,14 +22,16 @@ Implemented MVP capabilities:
 - Batch file analysis works for up to 20 files.
 - MD5, SHA-1, SHA-256, and SHA-512 hashes are computed.
 - Lightweight metadata extraction exists for common file families.
-- Optional external extractor hooks exist for `exiftool`, `ffprobe`, and `pdfinfo`.
+- Optional external extractor hooks exist for ExifTool, ffprobe, and pdfinfo.
+- ExifTool, FFmpeg/ffprobe, and Poppler/pdfinfo are installed on this workstation through WinGet.
+- Dashboard summary metrics exist for local investigation status.
+- Hash reputation links exist for VirusTotal and MalwareBazaar lookup pages.
 - Jobs persist locally in JSON.
 - Saved investigation cases persist locally in JSON.
 - Audit records persist locally in JSON.
 - Audit records now use a tamper-evident hash chain.
 - Role-based local access checks exist for `viewer`, `analyst`, and `admin`.
-- API token enforcement can be enabled with `METAVAULT_API_TOKEN`.
-- JSON, CSV, PDF, and STIX 2.1 JSON exports exist.
+- JSON, CSV, PDF, STIX 2.1 JSON, Splunk JSON, Elastic NDJSON, and Microsoft Sentinel CSV exports exist.
 - Metadata diffing exists.
 - Basic backend tests exist.
 
@@ -54,15 +56,6 @@ Run tests:
 cd backend
 npm test
 ```
-
-Optional local token mode:
-
-```powershell
-$env:METAVAULT_API_TOKEN="local-dev-token"
-npm start
-```
-
-When token mode is enabled, the frontend Token field must match the token value.
 
 ## Project Structure
 
@@ -90,6 +83,7 @@ metavault/
         reportExporter.js
         riskScorer.js
       utils/
+        commands.js
         apiError.js
         fileTypes.js
         request.js
@@ -130,8 +124,9 @@ Backend:
 - `backend/src/services/jobStore.js`: local persisted analysis jobs.
 - `backend/src/services/caseStore.js`: local persisted investigation cases.
 - `backend/src/services/auditStore.js`: audit log and hash-chain verification.
-- `backend/src/services/reportExporter.js`: JSON, CSV, PDF, and STIX exports.
-- `backend/src/services/authService.js`: local role and optional token checks.
+- `backend/src/services/reportExporter.js`: JSON, CSV, PDF, STIX, Splunk, Elastic, and Sentinel exports.
+- `backend/src/utils/commands.js`: optional extractor discovery from PATH and WinGet install locations.
+- `backend/src/services/authService.js`: local role checks.
 
 Frontend:
 
@@ -150,6 +145,7 @@ Core:
 - `GET /api/v1/health`
 - `GET /api/v1/capabilities`
 - `GET /api/v1/schema`
+- `GET /api/v1/dashboard`
 - `POST /api/v1/analyze`
 - `POST /api/v1/batch-analyze`
 - `GET /api/v1/jobs`
@@ -164,6 +160,9 @@ Analysis and reporting:
 - `GET /api/v1/export/{job_id}?format=csv`
 - `GET /api/v1/export/{job_id}?format=pdf`
 - `GET /api/v1/export/{job_id}?format=stix`
+- `GET /api/v1/export/{job_id}?format=splunk`
+- `GET /api/v1/export/{job_id}?format=elastic`
+- `GET /api/v1/export/{job_id}?format=sentinel`
 
 Cases:
 
@@ -196,7 +195,6 @@ The MVP uses request headers:
 
 - `X-Analyst-Id`
 - `X-Analyst-Role`
-- `Authorization: Bearer <token>` when `METAVAULT_API_TOKEN` is enabled
 
 Roles:
 
@@ -225,9 +223,9 @@ Internal extraction currently covers:
 
 Optional extractors:
 
-- `exiftool`
-- `ffprobe`
-- `pdfinfo`
+- ExifTool
+- ffprobe from FFmpeg
+- pdfinfo from Poppler
 
 If these tools are missing, the system reports them as unavailable and continues with internal extraction.
 
@@ -236,9 +234,17 @@ If these tools are missing, the system reports them as unavailable and continues
 The MVP flags:
 
 - GPS or location metadata
+- Email address exposure
+- Identity metadata such as author, owner, company, or modifier fields
+- Private IP address exposure
 - Internal path disclosure
+- Device identifier metadata
+- Document collaboration traces such as revisions, comments, or templates
+- Access-control metadata such as encryption, password, or permission fields
 - Office macro indicators
 - Executable/script content inside archives
+- Archive path traversal entries
+- External URL metadata
 - Editing/post-processing software hints
 - Executable file submissions
 - Future-dated timestamps
@@ -258,9 +264,10 @@ These are not MVP blockers, but they are important before production:
 - No object storage yet.
 - No Docker/Kubernetes deployment yet.
 - No malware sandboxing beyond local process boundaries.
-- No virus reputation integrations.
+- No live virus reputation API integrations; current hash lookups are manual links.
 - No YARA matching.
 - No complete ExifTool-first extraction pipeline.
+- No SIEM push connectors; current SIEM support is export-only.
 - No production-grade PDF generation.
 - No formal chain-of-custody signing keys.
 - No comprehensive test suite.
@@ -287,9 +294,9 @@ Recommended order:
 
    Run file analysis in isolated containers. This matters because uploaded files are untrusted. The current MVP is fine for local development but not enough for hostile samples.
 
-5. Install and standardize external extractors.
+5. Standardize external extractor packaging.
 
-   Add ExifTool, ffprobe, pdfinfo, and any Python parser dependencies to the runtime environment. Make extraction output more complete and normalize it into the existing metadata schema.
+   ExifTool, ffprobe, and pdfinfo are installed locally now. For the next development phase, add them to the runtime packaging story, document exact versions, and normalize more of their output into the existing metadata schema.
 
 6. Improve metadata normalization.
 
@@ -307,8 +314,8 @@ Recommended order:
 
    Priority integrations:
 
-   - VirusTotal
-   - MalwareBazaar
+   - VirusTotal live enrichment
+   - MalwareBazaar live enrichment
    - Splunk
    - Elastic
    - Microsoft Sentinel
@@ -362,8 +369,9 @@ Milestone 5: Reporting and Integrations
 
 ## Known Local Notes
 
-- `exiftool` was not available during MVP verification on this machine.
-- The app reports missing optional extractors through `/api/v1/capabilities`.
+- ExifTool, ffprobe, and pdfinfo were installed through WinGet during MVP-plus development.
+- If a new PowerShell session cannot find the aliases immediately, MetaVault also resolves common WinGet install paths directly.
+- The app reports optional extractor status through `/api/v1/capabilities`.
 - Local data files under `backend/data/` are ignored by git.
 - Existing audit entries created before hash-chain support are reported as legacy entries.
 - The old static prototype, `metavault.html`, is preserved but not part of the running MVP app.

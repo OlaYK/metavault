@@ -8,6 +8,10 @@ export async function capabilities(context = {}) {
   return request('/capabilities', { context });
 }
 
+export async function dashboard(context = {}) {
+  return request('/dashboard', { context });
+}
+
 export function analyzeFile(file, context = {}, onProgress = () => {}) {
   const formData = new FormData();
   formData.append('file', file, file.name);
@@ -167,10 +171,6 @@ function authHeaders(context = {}) {
     'X-Analyst-Id': context.analystId || 'local-analyst',
     'X-Analyst-Role': context.role || 'analyst'
   };
-
-  if (context.token) {
-    headers.Authorization = `Bearer ${context.token}`;
-  }
 
   return headers;
 }

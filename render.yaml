@@ -1,0 +1,20 @@
+services:
+  - type: web
+    name: metavault
+    runtime: docker
+    plan: free
+    dockerfilePath: ./Dockerfile
+    dockerContext: .
+    healthCheckPath: /api/v1/health
+    autoDeployTrigger: commit
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: HOST
+        value: 0.0.0.0
+      - key: METAVAULT_DATA_DIR
+        value: /tmp/metavault-data
+      - key: METAVAULT_TMP_DIR
+        value: /tmp/metavault-tmp
+      - key: MAX_UPLOAD_BYTES
+        value: 52428800

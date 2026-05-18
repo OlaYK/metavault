@@ -5,7 +5,6 @@ export const elements = {
   apiStatus: document.querySelector('#apiStatus'),
   analystId: document.querySelector('#analystId'),
   roleSelect: document.querySelector('#roleSelect'),
-  apiToken: document.querySelector('#apiToken'),
   fileInput: document.querySelector('#fileInput'),
   browseButton: document.querySelector('#browseButton'),
   analyzeButton: document.querySelector('#analyzeButton'),
@@ -31,6 +30,9 @@ export const elements = {
   rightJobSelect: document.querySelector('#rightJobSelect'),
   compareButton: document.querySelector('#compareButton'),
   compareOutput: document.querySelector('#compareOutput'),
+  refreshDashboardButton: document.querySelector('#refreshDashboardButton'),
+  dashboardMetrics: document.querySelector('#dashboardMetrics'),
+  dashboardDetails: document.querySelector('#dashboardDetails'),
   refreshCasesButton: document.querySelector('#refreshCasesButton'),
   caseName: document.querySelector('#caseName'),
   caseDescription: document.querySelector('#caseDescription'),
@@ -77,8 +79,7 @@ export function setBusy(isBusy) {
 export function getClientContext() {
   return {
     analystId: elements.analystId.value.trim() || 'local-analyst',
-    role: elements.roleSelect.value || 'analyst',
-    token: elements.apiToken.value.trim()
+    role: elements.roleSelect.value || 'analyst'
   };
 }
 
@@ -204,6 +205,53 @@ export function renderCompareOptions() {
     elements.leftJobSelect.value = state.history[1].job_id;
     elements.rightJobSelect.value = state.history[0].job_id;
   }
+}
+
+export function renderDashboard(summary) {
+  if (!summary) {
+    elements.dashboardMetrics.innerHTML = '';
+    elements.dashboardDetails.innerHTML = '<p class="empty">No dashboard data available.</p>';
+    return;
+  }
+
+  elements.dashboardMetrics.innerHTML = `
+    ${dashboardMetric('Jobs', summary.total_jobs, 'Persisted analyses', 'fileSearch')}
+    ${dashboardMetric('Cases', summary.total_cases, 'Saved investigations', 'database')}
+    ${dashboardMetric('High Risk', summary.risk_counts.high || 0, 'Files needing review', 'alertTriangle')}
+    ${dashboardMetric('Audit', summary.audit_entries, 'Recorded events', 'history')}
+  `;
+
+  elements.dashboardDetails.innerHTML = `
+    <article class="case-card">
+      <h3 class="title-with-icon">${icon('layers')} File Categories</h3>
+      <div class="dashboard-list">
+        ${Object.entries(summary.category_counts).map(([name, count]) => `
+          <div class="dashboard-row"><span>${escapeHtml(name)}</span><strong>${count}</strong></div>
+        `).join('') || '<p class="empty">No analyzed files yet.</p>'}
+      </div>
+    </article>
+    <article class="case-card">
+      <h3 class="title-with-icon">${icon('activity')} Top Findings</h3>
+      <div class="dashboard-list">
+        ${summary.top_anomalies.map((item) => `
+          <div class="dashboard-row"><span>${escapeHtml(item.title)}</span><strong>${item.count}</strong></div>
+        `).join('') || '<p class="empty">No anomaly patterns yet.</p>'}
+      </div>
+    </article>
+  `;
+}
+
+function dashboardMetric(label, value, detail, iconName) {
+  return `
+    <article class="metric">
+      <div class="metric-head">
+        <span class="metric-label">${escapeHtml(label)}</span>
+        <span class="metric-icon">${icon(iconName)}</span>
+      </div>
+      <strong>${escapeHtml(value)}</strong>
+      <small>${escapeHtml(detail)}</small>
+    </article>
+  `;
 }
 
 export function renderCaseOptions() {
@@ -363,6 +411,7 @@ function renderAnomalies(result) {
 }
 
 function renderHashes(result) {
+  const sha256 = result.hashes.sha256;
   return `
     <div class="hash-list">
       ${Object.entries(result.hashes).map(([name, value]) => `
@@ -372,6 +421,14 @@ function renderHashes(result) {
           <button class="copy-button" data-copy="${escapeAttr(value)}" type="button">${icon('copy')} Copy</button>
         </article>
       `).join('')}
+      <article class="hash-item">
+        <strong class="title-with-icon">${icon('search')} Reputation</strong>
+        <span class="mono">Open this SHA-256 in external reputation portals.</span>
+        <span class="external-links">
+          <a href="https://www.virustotal.com/gui/file/${encodeURIComponent(sha256)}" target="_blank" rel="noreferrer">VirusTotal</a>
+          <a href="https://bazaar.abuse.ch/sample/${encodeURIComponent(sha256)}/" target="_blank" rel="noreferrer">MalwareBazaar</a>
+        </span>
+      </article>
     </div>
   `;
 }

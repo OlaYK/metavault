@@ -26,17 +26,17 @@
               <option value="admin">Admin</option>
             </select>
           </label>
-          <label class="analyst-field token-field">
-            <span>Token</span>
-            <input id="apiToken" type="password" autocomplete="off" placeholder="optional">
-          </label>
           <span id="apiStatus" class="status-pill neutral">Checking API</span>
         </div>
       </header>
 
       <div class="layout">
         <aside class="sidebar" aria-label="Primary">
-          <button class="side-item active" data-view="workbench">
+          <button class="side-item active" data-view="dashboard">
+            <span class="side-icon" data-icon="gauge"></span>
+            Dashboard
+          </button>
+          <button class="side-item" data-view="workbench">
             <span class="side-icon" data-icon="fileSearch"></span>
             Workbench
           </button>
@@ -60,7 +60,22 @@
         </aside>
 
         <main class="main">
-          <section id="view-workbench" class="view active">
+          <section id="view-dashboard" class="view active">
+            <div class="panel-header">
+              <div>
+                <span class="eyebrow">Analysis Overview</span>
+                <h2>Dashboard</h2>
+              </div>
+              <button class="btn secondary" id="refreshDashboardButton" type="button">
+                <span data-icon="refreshCw"></span>
+                Refresh
+              </button>
+            </div>
+            <section id="dashboardMetrics" class="summary-grid"></section>
+            <section id="dashboardDetails" class="dashboard-details"></section>
+          </section>
+
+          <section id="view-workbench" class="view">
             <section class="upload-panel" id="dropZone">
               <input id="fileInput" type="file" multiple hidden>
               <span class="upload-icon" data-icon="uploadCloud" data-icon-class="icon xl"></span>
@@ -138,6 +153,9 @@
                     <option value="csv">CSV</option>
                     <option value="pdf">PDF</option>
                     <option value="stix">STIX 2.1</option>
+                    <option value="splunk">Splunk JSON</option>
+                    <option value="elastic">Elastic NDJSON</option>
+                    <option value="sentinel">Sentinel CSV</option>
                   </select>
                   <select id="caseSelect" aria-label="Saved case">
                     <option value="">No saved case</option>

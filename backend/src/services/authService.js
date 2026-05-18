@@ -1,4 +1,4 @@
-import { ANALYST_ID_HEADER, ANALYST_ROLE_HEADER, API_TOKEN } from '../config.js';
+import { ANALYST_ID_HEADER, ANALYST_ROLE_HEADER } from '../config.js';
 import { ApiError } from '../utils/apiError.js';
 
 const ROLE_PERMISSIONS = {
@@ -8,14 +8,6 @@ const ROLE_PERMISSIONS = {
 };
 
 export function getActor(request) {
-  if (API_TOKEN) {
-    const auth = request.headers.authorization || '';
-    const token = auth.startsWith('Bearer ') ? auth.slice(7) : '';
-    if (token !== API_TOKEN) {
-      throw new ApiError(401, 'unauthorized', 'A valid Bearer token is required.');
-    }
-  }
-
   const id = cleanActorId(request.headers[ANALYST_ID_HEADER] || 'local-analyst');
   const requestedRole = String(request.headers[ANALYST_ROLE_HEADER] || 'analyst').toLowerCase();
   const role = ROLE_PERMISSIONS[requestedRole] ? requestedRole : 'viewer';
@@ -23,7 +15,6 @@ export function getActor(request) {
   return {
     id,
     role,
-    token_required: Boolean(API_TOKEN),
     permissions: [...ROLE_PERMISSIONS[role]]
   };
 }

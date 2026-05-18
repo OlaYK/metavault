@@ -228,10 +228,12 @@ function parseZipPackage(buffer, detected, collector) {
   const hasMacros = entries.some((entry) => /vbaProject\.bin$/i.test(entry.name));
   const hasEmbeddedObjects = entries.some((entry) => /embeddings\//i.test(entry.name));
   const executableEntries = entries.filter((entry) => /\.(exe|dll|js|vbs|ps1|bat|cmd|scr)$/i.test(entry.name));
+  const traversalEntries = entries.filter((entry) => /\.\.|^\/|^[a-z]:/i.test(entry.name));
 
   collector.add('contains_macros', hasMacros ? 'yes' : 'no', 'Open Packaging', 'Document', hasMacros ? 'macro' : '');
   collector.add('contains_embedded_objects', hasEmbeddedObjects ? 'yes' : 'no', 'Open Packaging', 'Document', hasEmbeddedObjects ? 'embedded-object' : '');
   collector.add('archive_executable_entries', executableEntries.map((entry) => entry.name).join(', '), 'ZIP', 'Archive', executableEntries.length ? 'active-content' : '');
+  collector.add('archive_path_traversal_entries', traversalEntries.map((entry) => entry.name).join(', '), 'ZIP', 'Archive', traversalEntries.length ? 'path-traversal' : '');
 
   const coreXml = readZipTextEntry(buffer, entries, 'docProps/core.xml');
   if (coreXml) {
@@ -249,6 +251,19 @@ function parseZipPackage(buffer, detected, collector) {
     addXmlValue(appXml, 'AppVersion', 'office_application_version', 'OOXML App', collector);
     addXmlValue(appXml, 'TotalTime', 'office_total_edit_minutes', 'OOXML App', collector);
   }
+
+  const documentXml = readZipTextEntry(buffer, entries, 'word/document.xml');
+  const commentsXml = readZipTextEntry(buffer, entries, 'word/comments.xml');
+  const relsXml = readZipTextEntry(buffer, entries, 'word/_rels/document.xml.rels');
+  const trackedChanges = documentXml ? (documentXml.match(/<w:(?:ins|del|moveFrom|moveTo)\b/g) || []).length : 0;
+  const commentCount = commentsXml ? (commentsXml.match(/<w:comment\b/g) || []).length : 0;
+  const externalLinks = relsXml
+    ? [...relsXml.matchAll(/Target="(https?:\/\/[^"]+)"/gi)].map((match) => match[1]).slice(0, 20)
+    : [];
+
+  collector.add('office_tracked_change_count', trackedChanges, 'OOXML Document', 'Document', trackedChanges ? 'tracked-changes' : '');
+  collector.add('office_comment_count', commentCount, 'OOXML Document', 'Document', commentCount ? 'comments' : '');
+  collector.add('office_external_links', externalLinks.join(', '), 'OOXML Relationships', 'Document', externalLinks.length ? 'external-link' : '');
 }
 
 function parsePortableExecutable(buffer, collector) {

@@ -7,6 +7,7 @@ import {
   renderActiveTab,
   renderAudit,
   renderAuditVerification,
+  renderDashboard,
   renderCases,
   renderCaseOptions,
   renderCompareOptions,
@@ -29,6 +30,7 @@ function init() {
   refreshAudit();
   refreshCases();
   hydrateJobs();
+  refreshDashboard();
 }
 
 function bindEvents() {
@@ -43,10 +45,10 @@ function bindEvents() {
   elements.refreshAuditButton.addEventListener('click', refreshAudit);
   elements.verifyAuditButton.addEventListener('click', verifyAudit);
   elements.refreshCasesButton.addEventListener('click', refreshCases);
+  elements.refreshDashboardButton.addEventListener('click', refreshDashboard);
   elements.createCaseButton.addEventListener('click', createSavedCase);
   elements.compareButton.addEventListener('click', compareSelectedJobs);
   elements.roleSelect.addEventListener('change', reloadRemoteState);
-  elements.apiToken.addEventListener('change', reloadRemoteState);
 
   document.querySelectorAll('.side-item').forEach((button) => {
     button.addEventListener('click', () => showView(button.dataset.view));
@@ -109,6 +111,7 @@ async function reloadRemoteState() {
   await hydrateJobs();
   await refreshCases();
   await refreshAudit();
+  await refreshDashboard();
 }
 
 async function analyzeSelectedFile() {
@@ -171,6 +174,16 @@ async function refreshCases() {
   } catch {
     setCases([]);
     renderCases([]);
+  }
+}
+
+async function refreshDashboard() {
+  try {
+    const payload = await api.dashboard(getClientContext());
+    renderDashboard(payload);
+  } catch (error) {
+    renderDashboard(null);
+    setApiStatus('bad', error.message);
   }
 }
 

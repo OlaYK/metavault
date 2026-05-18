@@ -131,10 +131,6 @@ button {
   width: 112px;
 }
 
-.token-field input {
-  width: 138px;
-}
-
 .analyst-field input:focus,
 .analyst-field select:focus,
 .case-create input:focus,
@@ -306,6 +302,7 @@ button {
 .upload-panel,
 .progress-card,
 .result-panel,
+#view-dashboard,
 #view-audit,
 #view-compare,
 #view-cases {
@@ -494,6 +491,7 @@ h3 {
 }
 
 .result-panel,
+#view-dashboard,
 #view-audit,
 #view-compare,
 #view-cases {
@@ -688,6 +686,41 @@ tr:last-child td {
   padding: 20px;
 }
 
+.dashboard-details {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px;
+  padding: 0 20px 20px;
+}
+
+.dashboard-list {
+  display: grid;
+  gap: 8px;
+}
+
+.dashboard-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 10px;
+  border: 1px solid var(--line);
+  border-radius: 7px;
+  background: #10161a;
+}
+
+.external-links {
+  display: inline-flex;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.external-links a {
+  color: var(--teal);
+  font-weight: 800;
+  text-decoration: none;
+}
+
 .case-card {
   display: grid;
   gap: 12px;
@@ -814,6 +847,7 @@ tr:last-child td {
   }
 
   .summary-grid,
+  .dashboard-details,
   .compare-controls,
   .case-create {
     grid-template-columns: 1fr;

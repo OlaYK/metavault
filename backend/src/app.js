@@ -61,6 +61,12 @@ async function handleApi(request, response, url) {
     return;
   }
 
+  if (request.method === 'GET' && route === '/dashboard') {
+    requirePermission(actor, 'read');
+    sendJson(response, await buildDashboardSummary());
+    return;
+  }
+
   if (request.method === 'GET' && route === '/schema') {
     requirePermission(actor, 'read');
     sendJson(response, unifiedMetadataSchema());
@@ -477,5 +483,51 @@ function unifiedMetadataSchema() {
         processing_model: 'Processing/storage model declaration'
       }
     }
+  };
+}
+
+async function buildDashboardSummary() {
+  const [jobs, cases, auditEntries] = await Promise.all([
+    listJobs(),
+    listCases(),
+    listAuditEntries(500)
+  ]);
+
+  const risk_counts = { low: 0, medium: 0, high: 0 };
+  const category_counts = {};
+  const anomalyCounts = new Map();
+
+  for (const job of jobs) {
+    const level = job.result.risk.level || 'low';
+    risk_counts[level] = (risk_counts[level] || 0) + 1;
+
+    const category = job.result.file.category || 'Unknown';
+    category_counts[category] = (category_counts[category] || 0) + 1;
+
+    for (const anomaly of job.result.anomalies || []) {
+      anomalyCounts.set(anomaly.title, (anomalyCounts.get(anomaly.title) || 0) + 1);
+    }
+  }
+
+  const top_anomalies = [...anomalyCounts.entries()]
+    .sort((a, b) => b[1] - a[1])
+    .slice(0, 8)
+    .map(([title, count]) => ({ title, count }));
+
+  return {
+    total_jobs: jobs.length,
+    total_cases: cases.length,
+    audit_entries: auditEntries.length,
+    risk_counts,
+    category_counts,
+    top_anomalies,
+    latest_job: jobs[0]
+      ? {
+        job_id: jobs[0].job_id,
+        file_name: jobs[0].result.file.name,
+        risk_level: jobs[0].result.risk.level,
+        created_at: jobs[0].created_at
+      }
+      : null
   };
 }

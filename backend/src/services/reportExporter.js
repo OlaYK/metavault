@@ -9,6 +9,30 @@ export function exportResult(result, format) {
     };
   }
 
+  if (format === 'splunk') {
+    return {
+      body: Buffer.from(`${JSON.stringify(toSplunkEvent(result), null, 2)}\n`, 'utf8'),
+      contentType: 'application/json; charset=utf-8',
+      filename: `${safeName(result.file.name)}-splunk-event.json`
+    };
+  }
+
+  if (format === 'elastic') {
+    return {
+      body: Buffer.from(`${JSON.stringify({ index: { _index: 'metavault-metadata' } })}\n${JSON.stringify(toElasticDocument(result))}\n`, 'utf8'),
+      contentType: 'application/x-ndjson; charset=utf-8',
+      filename: `${safeName(result.file.name)}-elastic.ndjson`
+    };
+  }
+
+  if (format === 'sentinel') {
+    return {
+      body: Buffer.from(toSentinelCsv(result), 'utf8'),
+      contentType: 'text/csv; charset=utf-8',
+      filename: `${safeName(result.file.name)}-sentinel.csv`
+    };
+  }
+
   if (format === 'csv') {
     return {
       body: Buffer.from(toCsv(result), 'utf8'),
@@ -100,6 +124,75 @@ function toCsv(result) {
     [],
     ['field', 'value', 'standard', 'category', 'flag'],
     ...result.metadata.fields.map((field) => [field.key, field.value, field.standard, field.category, field.flag])
+  ];
+
+  return rows.map((row) => row.map(csvCell).join(',')).join('\n');
+}
+
+function toSplunkEvent(result) {
+  return {
+    time: Date.parse(result.audit.analysis_time) / 1000,
+    sourcetype: 'metavault:metadata',
+    source: 'metavault',
+    event: toElasticDocument(result)
+  };
+}
+
+function toElasticDocument(result) {
+  return {
+    '@timestamp': result.audit.analysis_time,
+    event: {
+      kind: 'event',
+      category: ['file'],
+      type: ['info'],
+      dataset: 'metavault.metadata'
+    },
+    file: {
+      name: result.file.name,
+      size: result.file.size,
+      extension: result.file.extension,
+      mime_type: result.file.mime_type,
+      hash: {
+        md5: result.hashes.md5,
+        sha1: result.hashes.sha1,
+        sha256: result.hashes.sha256,
+        sha512: result.hashes.sha512
+      }
+    },
+    metavault: {
+      job_id: result.file.id,
+      category: result.file.category,
+      detected_type: result.file.detected_type,
+      risk_score: result.risk.score,
+      risk_level: result.risk.level,
+      anomaly_count: result.anomalies.length,
+      anomalies: result.anomalies.map((item) => ({
+        severity: item.severity,
+        title: item.title,
+        type: item.type,
+        confidence: item.confidence
+      }))
+    },
+    user: {
+      name: result.audit.analyst_id,
+      roles: [result.audit.analyst_role]
+    }
+  };
+}
+
+function toSentinelCsv(result) {
+  const rows = [
+    ['TimeGenerated', 'FileName', 'SHA256', 'FileType', 'RiskLevel', 'RiskScore', 'AnomalyCount', 'AnalystId'],
+    [
+      result.audit.analysis_time,
+      result.file.name,
+      result.hashes.sha256,
+      result.file.detected_type,
+      result.risk.level,
+      result.risk.score,
+      result.anomalies.length,
+      result.audit.analyst_id
+    ]
   ];
 
   return rows.map((row) => row.map(csvCell).join(',')).join('\n');

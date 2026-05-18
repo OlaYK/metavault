@@ -25,6 +25,72 @@ export function scoreRisk({ detected, fields, raw, timeline }) {
     );
   }
 
+  if (/[\w.+-]+@[\w.-]+\.[a-z]{2,}/i.test(fieldText)) {
+    add(
+      'medium',
+      'Email address exposed in metadata',
+      'The metadata appears to contain an email address. This can expose employee identities, vendors, or internal routing details.',
+      matchingFieldKeys(fields, /@/),
+      'pii',
+      84
+    );
+  }
+
+  if (/\b(?:10\.|192\.168\.|172\.(?:1[6-9]|2\d|3[01])\.)\d{1,3}\.\d{1,3}\b/.test(fieldText)) {
+    add(
+      'medium',
+      'Private IP address exposed',
+      'The metadata appears to contain RFC1918 private network addressing. This can reveal internal network structure.',
+      matchingFieldKeys(fields, /\b(?:10\.|192\.168\.|172\.)/),
+      'exposure',
+      82
+    );
+  }
+
+  if (hasMeaningfulField(fields, /author|creator|last_modified_by|lastmodifiedby|company|manager|owner/i)) {
+    add(
+      'low',
+      'Identity metadata present',
+      'Author, creator, company, owner, or modifier fields are present. These fields may be expected but should be reviewed before public release.',
+      matchingFieldKeys(fields, /author|creator|last_modified_by|lastmodifiedby|company|manager|owner/i),
+      'pii',
+      72
+    );
+  }
+
+  if (/serial|device.?id|camera.?id|lens.?id/i.test(fieldText)) {
+    add(
+      'medium',
+      'Device identifier metadata present',
+      'Serial numbers or device identifiers may be embedded in the file metadata and can link files back to specific hardware.',
+      matchingFieldKeys(fields, /serial|device.?id|camera.?id|lens.?id/i),
+      'device-fingerprint',
+      80
+    );
+  }
+
+  if (/tracked.?changes|revision|comment|template|last.?printed|total.?edit/i.test(fieldText)) {
+    add(
+      'medium',
+      'Document collaboration traces present',
+      'The file contains hints of comments, revisions, templates, edit time, print history, or tracked-change workflow metadata.',
+      matchingFieldKeys(fields, /tracked.?changes|revision|comment|template|last.?printed|total.?edit/i),
+      'provenance',
+      76
+    );
+  }
+
+  if (/encrypted.*(?:yes|true)|password|permissions/i.test(fieldText)) {
+    add(
+      'low',
+      'Access-control metadata present',
+      'The file metadata includes encryption, password, or permission-related fields. Review this when assessing document handling history.',
+      matchingFieldKeys(fields, /encrypted|password|permissions/i),
+      'access-control',
+      70
+    );
+  }
+
   if (/internal_path_hints=.+|pdb_paths=.+/i.test(fieldText)) {
     add(
       'high',
@@ -55,6 +121,28 @@ export function scoreRisk({ detected, fields, raw, timeline }) {
       ['archive_executable_entries'],
       'active-content',
       88
+    );
+  }
+
+  if (/archive_path_traversal_entries=.+/i.test(fieldText)) {
+    add(
+      'high',
+      'Archive path traversal entry detected',
+      'The archive contains entries with parent-directory, absolute-path, or drive-letter patterns. This can be dangerous when extracted unsafely.',
+      ['archive_path_traversal_entries'],
+      'archive',
+      90
+    );
+  }
+
+  if (/https?:\/\//i.test(fieldText)) {
+    add(
+      'low',
+      'External URL metadata present',
+      'The metadata contains external URLs or relationship targets. Review links for data leakage, tracking, or suspicious infrastructure.',
+      matchingFieldKeys(fields, /https?:\/\//i),
+      'network',
+      72
     );
   }
 
@@ -151,6 +239,17 @@ function collectDates(fields) {
       date: parseDate(field.value)
     }))
     .filter((item) => item.date && !Number.isNaN(item.date.getTime()));
+}
+
+function hasMeaningfulField(fields, pattern) {
+  return fields.some((field) => pattern.test(field.key) && field.value && !/^\(?none\)?$|^unknown$|^no$/i.test(field.value));
+}
+
+function matchingFieldKeys(fields, pattern) {
+  return fields
+    .filter((field) => pattern.test(`${field.key} ${field.value}`))
+    .map((field) => field.key)
+    .slice(0, 10);
 }
 
 function parseDate(value) {

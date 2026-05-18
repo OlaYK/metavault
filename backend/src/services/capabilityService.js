@@ -1,7 +1,4 @@
-import { execFile } from 'node:child_process';
-import { promisify } from 'node:util';
-
-const execFileAsync = promisify(execFile);
+import { resolveCommand } from '../utils/commands.js';
 
 const OPTIONAL_TOOLS = [
   {
@@ -31,7 +28,8 @@ export async function getCapabilities() {
   for (const tool of OPTIONAL_TOOLS) {
     optional_tools.push({
       ...tool,
-      available: await commandExists(tool.name)
+      available: Boolean(await resolveCommand(tool.name)),
+      path: await resolveCommand(tool.name)
     });
   }
 
@@ -43,18 +41,4 @@ export async function getCapabilities() {
     internal_extractors: INTERNAL_EXTRACTORS,
     optional_tools
   };
-}
-
-async function commandExists(command) {
-  try {
-    if (process.platform === 'win32') {
-      await execFileAsync('where.exe', [command], { timeout: 1200 });
-      return true;
-    }
-
-    await execFileAsync('/bin/sh', ['-lc', `command -v '${command.replace(/'/g, "'\\''")}'`], { timeout: 1200 });
-    return true;
-  } catch {
-    return false;
-  }
 }
